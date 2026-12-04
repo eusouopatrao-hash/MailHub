@@ -1,0 +1,11 @@
+import express from 'express';
+import cors from 'cors';
+const app=express();
+const allowed=process.env.WEB_ORIGIN ?? 'http://localhost:5173';
+app.disable('x-powered-by');
+app.use(cors({origin:allowed}));
+app.use(express.json({limit:'100kb'}));
+app.get('/health',(_req,res)=>res.json({status:'ok',project:'MailHub',version:'0.1.0',mailIntegration:'not-configured'}));
+app.use((_req,res)=>res.status(404).json({error:'Not found'}));
+const port=Number(process.env.PORT||3105);
+app.listen(port,'127.0.0.1',()=>console.log(`MailHub API disponível em http://127.0.0.1:${port}`));

@@ -1,0 +1,21 @@
+{
+  "name": "mailhub",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @mailhub/web",
+    "dev:api": "npm run dev -w @mailhub/api",
+    "dev:desktop": "npm run dev -w @mailhub/desktop",
+    "build": "npm run build -w @mailhub/web && npm run build -w @mailhub/api",
+    "check": "npm run typecheck -w @mailhub/web && npm run typecheck -w @mailhub/api && npm run typecheck -w @mailhub/desktop",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

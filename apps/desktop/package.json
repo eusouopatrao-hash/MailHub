@@ -1,0 +1,14 @@
+{
+  "name": "@mailhub/desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "dev": "electron .",
+    "typecheck": "node --check main.js"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}
