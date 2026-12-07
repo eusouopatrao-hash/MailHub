@@ -5,7 +5,12 @@ const key='sb_publishable_CuGXOFlAgZvziFVewT1LdA_ONC7L0Qv';
 type Session={access_token:string;refresh_token:string;expires_at:number;user:{id:string;email?:string}};
 async function request(path:string, body:unknown, token?:string){
  const response=await fetch(url+path,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
- if(!response.ok)throw new Error('Operação não concluída (HTTP '+response.status+'). Confira os dados e tente novamente.');
+ if(!response.ok){
+  const detail=await response.json().catch(()=>null);
+  const code=detail?.error_code||detail?.code||detail?.error;
+  const message=detail?.msg||detail?.message||detail?.error_description;
+  throw new Error('HTTP '+response.status+(typeof code==='string'?' ['+code+']':'')+(typeof message==='string'?': '+message:'. Confira os dados e tente novamente.'));
+ }
  return response.status===204?null:response.json();
 }
 export default function CloudPanel({profiles,onRestore}:{profiles:Profile[];onRestore:(profiles:Profile[])=>void}){
