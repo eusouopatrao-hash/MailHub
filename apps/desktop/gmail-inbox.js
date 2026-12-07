@@ -21,3 +21,20 @@ export async function inboxPreview(){
  }));
  return {messages:results.flatMap(r=>r.messages).sort((a,b)=>b.date-a.date),errors:results.flatMap(r=>r.error?[r.error]:[])};
 }
+
+export async function readGoogleMessage(email,id){
+ if(typeof email!=='string'||typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(id))throw Error('Mensagem inválida.');
+ const token=await googleAccessToken(email);
+ const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+encodeURIComponent(id)+'?format=full',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
+ if(!r.ok)throw Error('Gmail HTTP '+r.status);
+ const m=await r.json(), plain=[],html=[],attachments=[];
+ function walk(p){
+  if(!p)return;
+  if(p.filename||p.body?.attachmentId){attachments.push({name:p.filename||'Anexo',size:p.body?.size||0});return;}
+  if(p.body?.data){const s=Buffer.from(p.body.data,'base64url').toString('utf8');if(p.mimeType==='text/plain')plain.push(s);else if(p.mimeType==='text/html')html.push(s);}
+  for(const child of p.parts||[])walk(child);
+ }
+ walk(m.payload);
+ const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name.toLowerCase())?.value||'';
+ return {body:plain.join('\n\n')||html.join('\n').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,'').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<[^>]*>/g,' ')||m.snippet||'(Sem conteúdo textual)',to:header('To'),attachments};
+}
