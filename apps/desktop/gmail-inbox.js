@@ -1,8 +1,11 @@
+import { readCache, writeCache } from './gmail-cache.js';
 import { listGoogleAccounts, googleAccessToken } from './google-oauth.js';
 export async function inboxPreview(){
  const accounts=(await listGoogleAccounts()).filter(a=>a.email);
  const results=await Promise.all(accounts.map(async ({email})=>{
   try{
+   const key='inbox:'+email.toLowerCase();
+   const fresh=await readCache(key,60000);if(fresh)return {messages:fresh};
    const token=await googleAccessToken(email);
    async function get(path){
     const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
@@ -16,8 +19,9 @@ export async function inboxPreview(){
     const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name.toLowerCase())?.value||'';
     messages.push({id:m.id,account:email,sender:header('From'),subject:header('Subject')||'(Sem assunto)',date:Number(m.internalDate)||0,unread:m.labelIds?.includes('UNREAD')||false});
    }
+   await writeCache(key,messages).catch(()=>{});
    return {messages};
-  }catch(e){return {messages:[],error:email+': '+(e instanceof Error?e.message:'Falha')};}
+  }catch(e){const cached=await readCache('inbox:'+email.toLowerCase(),86400000);return {messages:cached||[],error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
  }));
  return {messages:results.flatMap(r=>r.messages).sort((a,b)=>b.date-a.date),errors:results.flatMap(r=>r.error?[r.error]:[])};
 }
