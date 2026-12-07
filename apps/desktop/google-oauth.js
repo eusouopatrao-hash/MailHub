@@ -1,7 +1,7 @@
 import { shell, safeStorage, app } from 'electron';
 import { createServer } from 'node:http';
 import { randomBytes, createHash } from 'node:crypto';
-import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 let pending=false;
 export async function connectGoogle(){
@@ -45,4 +45,44 @@ export async function connectGoogle(){
   await rename(file+'.tmp',file);
   return emailAddress;
  }finally{clearTimeout(timer);server?.close();pending=false;}
+}
+
+const refreshing=new Map();
+function vaultRoot(){return join(process.env.LOCALAPPDATA||app.getPath('userData'),'MailHub');}
+async function readAccount(file){
+ if(!safeStorage.isEncryptionAvailable())throw Error('Cofre indisponível.');
+ const record=JSON.parse(safeStorage.decryptString(await readFile(join(vaultRoot(),'oauth',file))));
+ if(typeof record.email!=='string'||!record.tokens?.refresh_token)throw Error('Registro inválido.');
+ return record;
+}
+export async function listGoogleAccounts(){
+ let files;
+ try{files=await readdir(join(vaultRoot(),'oauth'));}catch(e){if(e.code==='ENOENT')return [];throw e;}
+ const result=[];
+ for(const file of files.filter(f=>/^[a-f0-9]{64}\.bin$/.test(f))){
+  try{const record=await readAccount(file);result.push({email:record.email});}catch{result.push({email:null,error:'Registro inacessível'});}
+ }
+ return result;
+}
+export async function googleAccessToken(email){
+ const file=createHash('sha256').update(email.toLowerCase()).digest('hex')+'.bin';
+ if(refreshing.has(file))return refreshing.get(file);
+ const task=(async()=>{
+  const record=await readAccount(file);
+  if(record.email.toLowerCase()!==email.toLowerCase())throw Error('Conta inválida.');
+  if(record.tokens.access_token&&Date.now()<record.expiresAt-60000)return record.tokens.access_token;
+  const {installed:c}=JSON.parse(await readFile(join(vaultRoot(),'credentials','google-desktop.json'),'utf8'));
+  const res=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({client_id:c.client_id,client_secret:c.client_secret,refresh_token:record.tokens.refresh_token,grant_type:'refresh_token'}),signal:AbortSignal.timeout(30000)});
+  if(!res.ok)throw Error('Não foi possível renovar a autorização Google (HTTP '+res.status+').');
+  const next=await res.json();
+  if(!next.access_token)throw Error('Resposta de renovação inválida.');
+  record.tokens={...record.tokens,...next,refresh_token:next.refresh_token||record.tokens.refresh_token};
+  record.expiresAt=Date.now()+Number(next.expires_in||3600)*1000;
+  const path=join(vaultRoot(),'oauth',file);
+  await writeFile(path+'.refresh',safeStorage.encryptString(JSON.stringify(record)));
+  await rename(path+'.refresh',path);
+  return next.access_token;
+ })();
+ refreshing.set(file,task);
+ try{return await task;}finally{refreshing.delete(file);}
 }
