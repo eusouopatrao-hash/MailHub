@@ -6,7 +6,7 @@
   "main": "main.js",
   "scripts": {
     "dev": "electron .",
-    "typecheck": "node --check main.js && node --check google-oauth.js && node --check gmail-inbox.js"
+    "typecheck": "node --check main.js && node --check google-oauth.js && node --check gmail-inbox.js && node --check gmail-send.js && node --check preload.cjs"
   },
   "devDependencies": {
     "electron": "45.6.1"
