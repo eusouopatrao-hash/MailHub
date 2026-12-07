@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Profile } from './App';
 const url='https://hxiyffihoirngyurwxtx.supabase.co';
 const key='sb_publishable_CuGXOFlAgZvziFVewT1LdA_ONC7L0Qv';
-type Session={access_token:string;user:{id:string;email?:string}};
+type Session={access_token:string;refresh_token:string;expires_at:number;user:{id:string;email?:string}};
 async function request(path:string, body:unknown, token?:string){
  const response=await fetch(url+path,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
  if(!response.ok)throw new Error('Operação não concluída (HTTP '+response.status+'). Confira os dados e tente novamente.');
@@ -15,13 +15,17 @@ export default function CloudPanel({profiles,onRestore}:{profiles:Profile[];onRe
  const [session,setSession]=useState<Session|null>(null);
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState('');
+ async function freshSession(s:Session):Promise<Session>{
+  if(Date.now()<s.expires_at-60000)return s;
+  try{const d=await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refresh_token});if(!d?.access_token||!d?.refresh_token||d.user?.id!==s.user.id)throw new Error('Sessão inválida');const next={access_token:d.access_token,refresh_token:d.refresh_token,expires_at:Date.now()+Number(d.expires_in||3600)*1000,user:d.user};setSession(next);return next;}catch{setSession(null);throw new Error('Sessão expirada. Entre novamente.');}
+ }
  async function act(mode:'login'|'signup'|'logout'){
   setBusy(true);setNotice('');
   try{
-   if(mode==='logout'){if(session)await request('/auth/v1/logout',{},session.access_token);setSession(null);setNotice('Sessão encerrada.');}
+   if(mode==='logout'){try{if(session){const s=await freshSession(session);await request('/auth/v1/logout',{},s.access_token);}}finally{setSession(null);}setNotice('Sessão encerrada.');}
    else {
     const data=await request(mode==='login'?'/auth/v1/token?grant_type=password':'/auth/v1/signup',{email:email.trim(),password});
-    if(data?.access_token&&data?.user?.id){setSession({access_token:data.access_token,user:data.user});setNotice('Autenticação concluída.');}
+    if(data?.access_token&&data?.user?.id){setSession({access_token:data.access_token,refresh_token:data.refresh_token,expires_at:Date.now()+Number(data.expires_in||3600)*1000,user:data.user});setNotice('Autenticação concluída.');}
     else setNotice('Confira seu e-mail para confirmar o cadastro antes de entrar.');
    }
   }catch(e){setNotice(e instanceof Error?e.message:'Falha de conexão.');}
@@ -33,12 +37,14 @@ export default function CloudPanel({profiles,onRestore}:{profiles:Profile[];onRe
   if(!window.confirm(mode==='upload'?'Enviar configurações locais à conta '+session.user.email+'? Perfis com o mesmo nome serão atualizados.':'Substituir os perfis locais pelos perfis da conta '+session.user.email+'? Uma cópia local será preservada.'))return;
   setBusy(true);setNotice('');
   const uid=session.user.id;
+  let token=session.access_token;
   async function rest(table:string,query:string,body?:unknown){
-   const res=await fetch(url+'/rest/v1/'+table+'?'+query,{method:body===undefined?'GET':'POST',headers:{apikey:key,Authorization:'Bearer '+session!.access_token,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=representation'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+   const res=await fetch(url+'/rest/v1/'+table+'?'+query,{method:body===undefined?'GET':'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=representation'},...(body===undefined?{}:{body:JSON.stringify(body)})});
    if(!res.ok)throw new Error(table+': HTTP '+res.status);
    return res.json();
   }
   try{
+   token=(await freshSession(session)).access_token;
    if(mode==='upload'){
     const local=profiles.filter(p=>p.id!=='demo');
     if(!local.length)throw new Error('Crie um perfil pessoal antes de enviar.');
@@ -59,5 +65,5 @@ export default function CloudPanel({profiles,onRestore}:{profiles:Profile[];onRe
   }catch(e){setNotice('Sincronização não concluída; operações anteriores podem ter sido gravadas. '+(e instanceof Error?e.message:''));}
   finally{setBusy(false);}
  }
- return <><button className="icon-button" title="Conta MailHub" onClick={()=>setOpen(true)}>{session?'Conectado':'Entrar'}</button>{open&&<div className="modal-backdrop"><section className="settings-card"><div className="modal-head"><h2>Conta MailHub</h2><button className="icon-button" onClick={()=>setOpen(false)}>Fechar</button></div>{session?<><p>{session.user.email}</p><button disabled={busy} className="primary-action" onClick={()=>void sync('upload')}>Enviar perfis para a nuvem</button><button disabled={busy} className="secondary-action" onClick={()=>void sync('restore')}>Restaurar perfis da nuvem</button><button disabled={busy} className="primary-action" onClick={()=>void act('logout')}>Sair</button></>:<><label>E-mail<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Senha<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="primary-action" disabled={busy||!email||!password} onClick={()=>void act('login')}>Entrar</button><button className="secondary-action" disabled={busy||!email||password.length<8} onClick={()=>void act('signup')}>Criar conta</button></>}<p role="status">{notice}</p><p>Modo local preservado. Sessão temporária em memória; sincronização manual de configurações. Nenhuma caixa de e-mail conectada.</p></section></div>}</>;
+ return <><button className="icon-button" title="Conta MailHub" onClick={()=>setOpen(true)}>{session?'Conectado':'Entrar'}</button>{open&&<div className="modal-backdrop"><section className="settings-card"><div className="modal-head"><h2>Conta MailHub</h2><button className="icon-button" onClick={()=>setOpen(false)}>Fechar</button></div>{session?<><p>{session.user.email}</p><button disabled={busy} className="primary-action" onClick={()=>void sync('upload')}>Enviar perfis para a nuvem</button><button disabled={busy} className="secondary-action" onClick={()=>void sync('restore')}>Restaurar perfis da nuvem</button><button disabled={busy} className="primary-action" onClick={()=>void act('logout')}>Sair</button></>:<><label>E-mail<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Senha<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="primary-action" disabled={busy||!email||!password} onClick={()=>void act('login')}>Entrar</button><button className="secondary-action" disabled={busy||!email||password.length<8} onClick={()=>void act('signup')}>Criar conta</button></>}<p role="status">{notice}</p><p>Modo local preservado. Sessão em memória com renovação sob demanda; sincronização manual de configurações. Nenhuma caixa de e-mail conectada.</p></section></div>}</>;
 }
