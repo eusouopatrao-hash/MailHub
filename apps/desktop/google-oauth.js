@@ -29,7 +29,7 @@ export async function connectGoogle(){
   });
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   const redirect='http://127.0.0.1:'+server.address().port+'/oauth/callback';
-  const params=new URLSearchParams({client_id:c.client_id,redirect_uri:redirect,response_type:'code',scope:'openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send',access_type:'offline',prompt:'consent select_account',state,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'});
+  const params=new URLSearchParams({client_id:c.client_id,redirect_uri:redirect,response_type:'code',scope:'openid email https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send',access_type:'offline',prompt:'consent select_account',state,code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'});
   timer=setTimeout(()=>rejectCode(Error('Tempo de autorização esgotado.')),180000);
   await shell.openExternal('https://accounts.google.com/o/oauth2/v2/auth?'+params);
   const code=await codePromise;
