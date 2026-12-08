@@ -1,3 +1,4 @@
+import {responseJson} from './gmail-json.js';
 import { shell, safeStorage, app } from 'electron';
 import { createServer } from 'node:http';
 import { randomBytes, createHash } from 'node:crypto';
@@ -35,11 +36,11 @@ export async function connectGoogle(){
   const code=await codePromise;
   const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({code,client_id:c.client_id,client_secret:c.client_secret,redirect_uri:redirect,code_verifier:verifier,grant_type:'authorization_code'}),signal:AbortSignal.timeout(30000)});
   if(!response.ok)throw Error('Google recusou a troca de autorização: HTTP '+response.status);
-  const tokens=await response.json();
+  const tokens=await responseJson(response,'Google troca OAuth');
   if(!tokens.access_token||!tokens.refresh_token)throw Error('Google não forneceu autorização renovável.');
   const profile=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile',{headers:{Authorization:'Bearer '+tokens.access_token},signal:AbortSignal.timeout(30000)});
   if(!profile.ok)throw Error('Não foi possível identificar a caixa Gmail.');
-  const {emailAddress}=await profile.json();
+  const {emailAddress}=await responseJson(profile,'Google perfil Gmail');
   if(typeof emailAddress!=='string'||!emailAddress.includes('@'))throw Error('Conta inválida.');
   const dir=join(root,'oauth');await mkdir(dir,{recursive:true});
   const file=join(dir,createHash('sha256').update(emailAddress.toLowerCase()).digest('hex')+'.bin');
@@ -74,10 +75,10 @@ export async function googleAccessToken(email){
   const record=await readAccount(file);
   if(record.email.toLowerCase()!==email.toLowerCase())throw Error('Conta inválida.');
   if(record.tokens.access_token&&Date.now()<record.expiresAt-60000)return record.tokens.access_token;
-  const {installed:c}=JSON.parse(await readFile(join(vaultRoot(),'credentials','google-desktop.json'),'utf8'));
+  let c;try{({installed:c}=JSON.parse(await readFile(join(vaultRoot(),'credentials','google-desktop.json'),'utf8')));}catch{throw Error('Arquivo local de credenciais Google ausente ou JSON inválido.');}if(!c?.client_id||!c?.client_secret)throw Error('Credenciais Desktop inválidas.');
   const res=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({client_id:c.client_id,client_secret:c.client_secret,refresh_token:record.tokens.refresh_token,grant_type:'refresh_token'}),signal:AbortSignal.timeout(30000)});
   if(!res.ok)throw Error('Não foi possível renovar a autorização Google (HTTP '+res.status+').');
-  const next=await res.json();
+  const next=await responseJson(res,'Google renovação OAuth');
   if(!next.access_token)throw Error('Resposta de renovação inválida.');
   record.tokens={...record.tokens,...next,refresh_token:next.refresh_token||record.tokens.refresh_token};
   record.expiresAt=Date.now()+Number(next.expires_in||3600)*1000;

@@ -1,3 +1,4 @@
+import {responseJson} from './gmail-json.js';
 import { readCache, writeCache } from './gmail-cache.js';
 import { listGoogleAccounts, googleAccessToken } from './google-oauth.js';
 import { folderQuery, folderCacheKey } from './gmail-folders.js';
@@ -11,9 +12,8 @@ export async function folderPreview(allowed,folder,cursors){
    const fresh=cursors||folder.startsWith('label:')?null:await readCache(key,60000);if(fresh&&!Array.isArray(fresh))return {...fresh,status:{email,state:'cached'}};
    const token=await googleAccessToken(email);
    async function get(path){
-    const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
-    if(!r.ok)throw Error('Gmail HTTP '+r.status);
-    return r.json();
+    const request=()=>fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
+    return responseJson(await request(),path.startsWith('messages?')?'Gmail listagem '+folder:'Gmail metadados',{retry:request});
    }
    const page=await get(query+(cursors?'&pageToken='+encodeURIComponent(cursors[email.toLowerCase()]):''));
    const messages=[], failures=[];
@@ -36,7 +36,7 @@ export async function readGoogleMessage(email,id){
  const token=await googleAccessToken(email);
  const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+encodeURIComponent(id)+'?format=full',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
  if(!r.ok)throw Error('Gmail HTTP '+r.status);
- const m=await r.json(), plain=[],html=[],attachments=[];
+ const m=await responseJson(r,'Gmail leitura'), plain=[],html=[],attachments=[];
  function walk(p){
   if(!p)return;
   if(p.filename||p.body?.attachmentId){attachments.push({name:p.filename||'Anexo',size:p.body?.size||0});return;}
@@ -48,4 +48,4 @@ export async function readGoogleMessage(email,id){
  return {body:plain.join('\n\n')||html.join('\n').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,'').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<[^>]*>/g,' ')||m.snippet||'(Sem conteúdo textual)',to:header('To'),attachments};
 }
 
-export async function listUserLabels(email){const token=await googleAccessToken(email);const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/labels?fields=labels(id,name,type)',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('Gmail HTTP '+r.status);const data=await r.json();return (data.labels||[]).filter(x=>x.type==='user'&&/^Label_[A-Za-z0-9_-]{1,100}$/.test(x.id)&&typeof x.name==='string').map(x=>({id:x.id,name:x.name}));}
+export async function listUserLabels(email){const token=await googleAccessToken(email);const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/labels?fields=labels(id,name,type)',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('Gmail HTTP '+r.status);const data=await responseJson(r,'Gmail marcadores');return (data.labels||[]).filter(x=>x.type==='user'&&/^Label_[A-Za-z0-9_-]{1,100}$/.test(x.id)&&typeof x.name==='string').map(x=>({id:x.id,name:x.name}));}
