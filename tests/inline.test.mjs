@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {rasterData,inlineImages} from '../apps/desktop/mail-inline.js';
+test('rejects SVG and mismatched MIME',()=>{const data=Buffer.from('<svg/>').toString('base64url');assert.equal(rasterData('image/svg+xml',data),null);assert.equal(rasterData('image/png',data),null);});
+test('embedded PNG signature and CID',async()=>{const data=Buffer.from([137,80,78,71,13,10,26,10]).toString('base64url');const r=await inlineImages([{inline:true,contentId:'x',mimeType:'image/png',size:8,data}],()=>{throw Error('unexpected fetch')});assert.equal(r[0].cid,'x');assert.match(r[0].url,/^data:image\/png;base64,/);});

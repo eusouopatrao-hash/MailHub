@@ -1,3 +1,4 @@
+import {inlineImages} from './mail-inline.js';
 import {parseMime,plainFallback} from './mail-mime.js';
 import {responseJson} from './gmail-json.js';
 import { readCache, writeCache } from './gmail-cache.js';
@@ -39,7 +40,8 @@ export async function readGoogleMessage(email,id){
  if(!r.ok)throw Error('Gmail HTTP '+r.status);
  const m=await responseJson(r,'Gmail leitura'), parsed=parseMime(m.payload);
  const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name.toLowerCase())?.value||'';
- return {html:parsed.html,body:parsed.plain||plainFallback(parsed.html)||m.snippet||'(Sem conteúdo textual)',to:header('To'),attachments:parsed.attachments};
+ const images=parsed.html?await inlineImages(parsed.attachments,async attachmentId=>{if(!attachmentId||!/^[A-Za-z0-9_-]{1,4096}$/.test(attachmentId))return '';const response=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId),{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(15000)});return (await responseJson(response,'Gmail imagem incorporada')).data;}):[];
+ return {images,html:parsed.html,body:parsed.plain||plainFallback(parsed.html)||m.snippet||'(Sem conteúdo textual)',to:header('To'),attachments:parsed.attachments.map(({data,...p})=>p)};
 }
 
 export async function listUserLabels(email){const token=await googleAccessToken(email);const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/labels?fields=labels(id,name,type)',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('Gmail HTTP '+r.status);const data=await responseJson(r,'Gmail marcadores');return (data.labels||[]).filter(x=>x.type==='user'&&/^Label_[A-Za-z0-9_-]{1,100}$/.test(x.id)&&typeof x.name==='string').map(x=>({id:x.id,name:x.name}));}

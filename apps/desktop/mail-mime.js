@@ -8,7 +8,7 @@ export function parseMime(root){
   const disposition=header('content-disposition');
   const cid=header('content-id').replace(/^<|>$/g,'');
   if(p.filename||p.body?.attachmentId||/^attachment\b/i.test(disposition)||cid){
-   attachments.push({name:p.filename||'Anexo',size:Number(p.body?.size)||0,mimeType:type,partId:p.partId||'',attachmentId:p.body?.attachmentId||'',contentId:cid,inline:!!cid||/^inline\b/i.test(disposition)});return;
+   attachments.push({name:p.filename||'Anexo',size:Number(p.body?.size)||0,mimeType:type,partId:p.partId||'',attachmentId:p.body?.attachmentId||'',contentId:cid,data:cid?p.body?.data:undefined,inline:!!cid||/^inline\b/i.test(disposition)});return;
   }
   if(p.body?.data&&(type==='text/plain'||type==='text/html')){
    const raw=Buffer.from(p.body.data,'base64url');
