@@ -13,7 +13,7 @@ export async function folderPreview(allowed,folder,cursors){
    const token=await googleAccessToken(email);
    async function get(path){
     const request=()=>fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
-    return responseJson(await request(),path.startsWith('messages?')?'Gmail listagem '+folder:'Gmail metadados',{retry:request});
+    return responseJson(await request(),path.startsWith('messages?')?'Gmail listagem '+folder:'Gmail metadados',{retry:request,...(path.startsWith('messages?')?{empty204:{messages:[]}}:{})});
    }
    const page=await get(query+(cursors?'&pageToken='+encodeURIComponent(cursors[email.toLowerCase()]):''));
    const messages=[], failures=[];
