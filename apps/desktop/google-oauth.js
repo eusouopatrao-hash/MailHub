@@ -106,3 +106,5 @@ export async function disconnectGoogle(email){
  return {revoked};
  }finally{disconnecting.delete(file);}
 }
+
+export async function googleCapabilities(email){const file=createHash('sha256').update(email.toLowerCase()).digest('hex')+'.bin';const record=await readAccount(file);const scope=record.tokens.scope;return {modify:typeof scope==='string'?scope.split(/\s+/).includes('https://www.googleapis.com/auth/gmail.modify'):null};}
