@@ -1,7 +1,7 @@
 import { readCache, writeCache } from './gmail-cache.js';
 import { listGoogleAccounts, googleAccessToken } from './google-oauth.js';
-export async function inboxPreview(){
- const accounts=(await listGoogleAccounts()).filter(a=>a.email);
+export async function inboxPreview(allowed){
+ const accounts=(await listGoogleAccounts()).filter(a=>a.email&&(!allowed||allowed.includes(a.email.toLowerCase())));
  const results=await Promise.all(accounts.map(async ({email})=>{
   try{
    const key='inbox:'+email.toLowerCase();
