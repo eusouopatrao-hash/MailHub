@@ -13,14 +13,14 @@ export async function inboxPreview(){
     return r.json();
    }
    const page=await get('messages?labelIds=INBOX&maxResults=15');
-   const messages=[];
+   const messages=[], failures=[];
    for(const item of page.messages||[]){
-    const m=await get('messages/'+encodeURIComponent(item.id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject');
+    try{const m=await get('messages/'+encodeURIComponent(item.id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject');
     const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name.toLowerCase())?.value||'';
-    messages.push({id:m.id,account:email,sender:header('From'),subject:header('Subject')||'(Sem assunto)',date:Number(m.internalDate)||0,unread:m.labelIds?.includes('UNREAD')||false});
+    messages.push({id:m.id,account:email,sender:header('From'),subject:header('Subject')||'(Sem assunto)',date:Number(m.internalDate)||0,unread:m.labelIds?.includes('UNREAD')||false,starred:m.labelIds?.includes('STARRED')||false});}catch(e){failures.push(e instanceof Error?e.message:'Falha');}
    }
-   await writeCache(key,messages).catch(()=>{});
-   return {messages};
+   if(!failures.length)await writeCache(key,messages).catch(()=>{});
+   return {messages,error:failures.length?email+': '+failures.length+' mensagens não consultadas ('+failures[0]+')':undefined};
   }catch(e){const cached=await readCache('inbox:'+email.toLowerCase(),86400000);return {messages:cached||[],error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
  }));
  return {messages:results.flatMap(r=>r.messages).sort((a,b)=>b.date-a.date),errors:results.flatMap(r=>r.error?[r.error]:[])};
