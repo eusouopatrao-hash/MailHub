@@ -39,7 +39,7 @@ export async function readGoogleMessage(email,id){
  if(!r.ok)throw Error('Gmail HTTP '+r.status);
  const m=await responseJson(r,'Gmail leitura'), parsed=parseMime(m.payload);
  const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name.toLowerCase())?.value||'';
- return {body:parsed.plain||plainFallback(parsed.html)||m.snippet||'(Sem conteúdo textual)',to:header('To'),attachments:parsed.attachments};
+ return {html:parsed.html,body:parsed.plain||plainFallback(parsed.html)||m.snippet||'(Sem conteúdo textual)',to:header('To'),attachments:parsed.attachments};
 }
 
 export async function listUserLabels(email){const token=await googleAccessToken(email);const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/labels?fields=labels(id,name,type)',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('Gmail HTTP '+r.status);const data=await responseJson(r,'Gmail marcadores');return (data.labels||[]).filter(x=>x.type==='user'&&/^Label_[A-Za-z0-9_-]{1,100}$/.test(x.id)&&typeof x.name==='string').map(x=>({id:x.id,name:x.name}));}
