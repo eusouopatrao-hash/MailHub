@@ -12,13 +12,14 @@ export async function inboxPreview(allowed){
     if(!r.ok)throw Error('Gmail HTTP '+r.status);
     return r.json();
    }
-   const page=await get('messages?labelIds=INBOX&maxResults=15');
+   const page=await get('messages?labelIds=INBOX&maxResults=15&fields=messages(id)');
    const messages=[], failures=[];
-   for(const item of page.messages||[]){
-    try{const m=await get('messages/'+encodeURIComponent(item.id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject');
+   const items=page.messages||[];
+   for(let i=0;i<items.length;i+=3){await Promise.all(items.slice(i,i+3).map(async item=>{
+    try{const m=await get('messages/'+encodeURIComponent(item.id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=id,internalDate,labelIds,payload(headers)');
     const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name.toLowerCase())?.value||'';
     messages.push({id:m.id,account:email,sender:header('From'),subject:header('Subject')||'(Sem assunto)',date:Number(m.internalDate)||0,unread:m.labelIds?.includes('UNREAD')||false,starred:m.labelIds?.includes('STARRED')||false});}catch(e){failures.push(e instanceof Error?e.message:'Falha');}
-   }
+   }));}
    if(!failures.length)await writeCache(key,messages).catch(()=>{});
    return {messages,status:{email,state:failures.length?'partial':'synced'},error:failures.length?email+': '+failures.length+' mensagens não consultadas ('+failures[0]+')':undefined};
   }catch(e){const cached=await readCache('inbox:'+email.toLowerCase(),86400000);return {messages:cached||[],status:{email,state:cached?'offline':/HTTP 401\b/.test(e instanceof Error?e.message:'')?'auth-error':'error'},error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}

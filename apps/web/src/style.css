@@ -5,3 +5,6 @@
 .gmail-refresh{flex-shrink:0;white-space:nowrap;padding:8px 12px;border:1px solid #64748b;border-radius:8px;background:transparent;color:inherit;cursor:pointer}.top-actions{gap:12px;flex-shrink:0}.top-search{min-width:0}.compose-card select{width:100%;padding:10px;border:1px solid #64748b;border-radius:8px;background:#1c2633;color:#f1f5f9}.light .compose-card select{background:#fff;color:#172033}
 
 .account-status{display:block;font-size:10px;line-height:1.4;font-weight:400;opacity:.9;white-space:normal}.account-status.synced{color:#22c55e}.account-status.syncing{color:#60a5fa}.account-status.cached,.account-status.partial,.account-status.offline{color:#d97706}.account-status.error,.account-status.auth-error{color:#ef4444}.account-status.disconnected,.account-status.unknown,.account-status.authorized{color:inherit;opacity:.7}
+
+.top-actions{min-width:0;gap:8px}.gmail-refresh{font:inherit;font-size:12px}.account-config{flex-wrap:wrap}.account-config>span{min-width:0;overflow-wrap:anywhere}.compose-card select{background:var(--surface,#1c2633);color:var(--foreground,#f1f5f9)}.light .compose-card select{background:#fff;color:#172033}
+@media(max-width:1100px){.top-actions .demo-pill{display:none}.top-search kbd{display:none}}
