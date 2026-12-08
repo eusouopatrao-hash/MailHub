@@ -19,14 +19,14 @@ export async function folderPreview(allowed,folder,cursors){
    const messages=[], failures=[];
    const items=page.messages||[];
    for(let i=0;i<items.length;i+=3){await Promise.all(items.slice(i,i+3).map(async item=>{
-    try{const m=await get('messages/'+encodeURIComponent(item.id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&fields=id,internalDate,labelIds,payload(headers)');
+    try{const m=await get('messages/'+encodeURIComponent(item.id)+'?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&fields=id,internalDate,labelIds,payload(headers)');
     const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name.toLowerCase())?.value||'';
-    messages.push({id:m.id,account:email,sender:header('From'),subject:header('Subject')||'(Sem assunto)',date:Number(m.internalDate)||0,unread:m.labelIds?.includes('UNREAD')||false,starred:m.labelIds?.includes('STARRED')||false});}catch(e){failures.push(e instanceof Error?e.message:'Falha');}
+    messages.push({id:m.id,account:email,sender:header('From'),to:header('To'),subject:header('Subject')||'(Sem assunto)',date:Number(m.internalDate)||0,unread:m.labelIds?.includes('UNREAD')||false,starred:m.labelIds?.includes('STARRED')||false});}catch(e){failures.push(e instanceof Error?e.message:'Falha');}
    }));}
    const nextPageToken=failures.length?(cursors?.[email.toLowerCase()]||null):(page.nextPageToken||null);
    if(!cursors&&!failures.length&&!folder.startsWith('label:'))await writeCache(key,{messages,nextPageToken}).catch(()=>{});
    return {messages,nextPageToken,status:{email,state:failures.length?'partial':'synced'},error:failures.length?email+': '+failures.length+' mensagens não consultadas ('+failures[0]+')':undefined};
-  }catch(e){const cached=cursors||folder.startsWith('label:')?null:await readCache(folderCacheKey(email,folder),86400000);return {messages:Array.isArray(cached)?cached:cached?.messages||[],nextPageToken:cursors?.[email.toLowerCase()]||null,status:{email,state:cached?'offline':/HTTP 401\b/.test(e instanceof Error?e.message:'')?'auth-error':'error'},error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
+  }catch(e){const cached=cursors||folder.startsWith('label:')?null:await readCache(folderCacheKey(email,folder),86400000);return {messages:Array.isArray(cached)?cached:cached?.messages||[],nextPageToken:cursors?.[email.toLowerCase()]||cached?.nextPageToken||null,status:{email,state:cached?'offline':/HTTP 401\b/.test(e instanceof Error?e.message:'')?'auth-error':'error'},error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
  }));
  return {messages:results.flatMap(r=>r.messages).sort((a,b)=>b.date-a.date),errors:results.flatMap(r=>r.error?[r.error]:[]),statuses:results.map(r=>r.status),cursors:Object.fromEntries(results.filter(r=>r.nextPageToken).map(r=>[r.status.email.toLowerCase(),r.nextPageToken]))};
 }

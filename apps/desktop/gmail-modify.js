@@ -6,7 +6,7 @@ export async function modifyMessage(email,id,action){
  const token=await googleAccessToken(email);
  const endpoint=action==='trash'||action==='untrash'?action:'modify';
  const body=Object.hasOwn(changes,action)?changes[action]:{[action.startsWith('add:')?'addLabelIds':'removeLabelIds']:[action.split(':')[1]]};
- const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+encodeURIComponent(id)+'/'+endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+ const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+encodeURIComponent(id)+'/'+endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:endpoint==='modify'?JSON.stringify(body):undefined,signal:AbortSignal.timeout(30000)});
  if(r.status===403)return {ok:false,error:'Permissão insuficiente. Reconecte a conta Google para autorizar alterações.'};
  if(!r.ok)return {ok:false,error:'Alteração não confirmada (HTTP '+r.status+'). Atualize a pasta.'};
  const m=await r.json();await clearAccountCache(email).catch(()=>{});
