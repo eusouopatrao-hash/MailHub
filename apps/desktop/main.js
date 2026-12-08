@@ -1,14 +1,16 @@
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, Menu, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, Notification } from 'electron';
 import { join } from 'node:path';
 import { sendGoogleMessage } from './gmail-send.js';
 import { inboxPreview, readGoogleMessage } from './gmail-inbox.js';
 import { connectGoogle, listGoogleAccounts } from './google-oauth.js';
 const dev=process.env.MAILHUB_DEV==='1';
 function trusted(event){const win=BrowserWindow.fromWebContents(event.sender);const expected=dev?'http://localhost:5173/':pathToFileURL(join(import.meta.dirname,'../web/dist/index.html')).href;if(!win||event.senderFrame!==event.sender.mainFrame||event.senderFrame.url!==expected)throw Error('Origem inválida');return win;}
+import { collectNewMail } from './gmail-notifications.js';
+const notificationSeen=new WeakMap();
 const autoConsent=new WeakMap();
 let inboxBusy=false;
-async function scopedInbox(event,emails,automatic){const win=trusted(event);if(!Array.isArray(emails)||emails.length>50||emails.some(e=>typeof e!=='string'||e.length>254))throw Error('Contas inválidas');const allowed=[...new Set(emails.map(e=>e.toLowerCase()))].sort();if(!allowed.length)return {messages:[],errors:[]};const key=JSON.stringify(allowed);if(inboxBusy)return null;inboxBusy=true;try{if(autoConsent.get(win)!==key){const answer=await dialog.showMessageBox(win,{type:'question',buttons:['Cancelar','Autorizar nesta sessão'],defaultId:0,cancelId:0,message:'Autorizar consultas Gmail nesta sessão?',detail:allowed.join('\n')});if(answer.response!==1)return null;autoConsent.set(win,key);}return await inboxPreview(allowed);}finally{inboxBusy=false;}}
+async function scopedInbox(event,emails,notify){const win=trusted(event);if(!Array.isArray(emails)||emails.length>50||emails.some(e=>typeof e!=='string'||e.length>254))throw Error('Contas inválidas');const allowed=[...new Set(emails.map(e=>e.toLowerCase()))].sort();if(!allowed.length)return {messages:[],errors:[]};const key=JSON.stringify(allowed);if(inboxBusy)return null;inboxBusy=true;try{if(autoConsent.get(win)!==key){const answer=await dialog.showMessageBox(win,{type:'question',buttons:['Cancelar','Autorizar nesta sessão'],defaultId:0,cancelId:0,message:'Autorizar consultas Gmail nesta sessão?',detail:allowed.join('\n')});if(answer.response!==1)return null;autoConsent.set(win,key);}const result=await inboxPreview(allowed);let seen=notificationSeen.get(win);if(!seen){seen=new Map();notificationSeen.set(win,seen);}const alerts=collectNewMail(seen,result,notify===true);if(!win.isDestroyed()&&Notification.isSupported()){for(const alert of alerts){try{const n=new Notification({title:'MailHub',body:alert.count+' nova(s) mensagem(ns) em '+alert.email});n.on('click',()=>{if(!win.isDestroyed()){if(win.isMinimized())win.restore();win.show();win.focus();}});n.show();}catch{}}}return result;}finally{inboxBusy=false;}}
 function createWindow(){
  const win=new BrowserWindow({width:1450,height:930,minWidth:900,minHeight:650,backgroundColor:'#10141e',webPreferences:{preload:join(import.meta.dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));

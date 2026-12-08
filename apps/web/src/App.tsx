@@ -4,7 +4,7 @@ import { Archive, Bell, ChevronDown, CircleHelp, FilePenLine, Inbox, LayoutPanel
 
 type AccountStatus = {email:string;state:'cached'|'partial'|'synced'|'offline'|'auth-error'|'error'};
 type GmailPreview = {id:string;account:string;sender:string;subject:string;date:number;unread:boolean;starred?:boolean};
-declare global { interface Window { mailhubDesktop?: {accounts:()=>Promise<string[]>;inbox:(emails:string[])=>Promise<{messages:GmailPreview[];errors:string[];statuses?:AccountStatus[]}|null>;send:(data:{account:string;to:string;subject:string;body:string})=>Promise<{sent:boolean;error?:string}>;read:(email:string,id:string)=>Promise<{body:string;to:string;attachments:{name:string;size:number}[]}|null>} } }
+declare global { interface Window { mailhubDesktop?: {accounts:()=>Promise<string[]>;inbox:(emails:string[],notify:boolean)=>Promise<{messages:GmailPreview[];errors:string[];statuses?:AccountStatus[]}|null>;send:(data:{account:string;to:string;subject:string;body:string})=>Promise<{sent:boolean;error?:string}>;read:(email:string,id:string)=>Promise<{body:string;to:string;attachments:{name:string;size:number}[]}|null>} } }
 type Message = { gmailId?:string; to?:string; attachments?:{name:string;size:number}[]; id:number; sender:string; initials:string; subject:string; excerpt:string; date:string; account:string; unread:boolean; starred:boolean; body:string };
 type Preferences = { syncSeconds?:number; profileName:string; theme:'light'|'dark'; accent:string; density:'comfortable'|'compact'; reader:'right'|'bottom' };
 const seeded:Message[] = [
@@ -57,7 +57,7 @@ export default function App(){
  setConnected(authorized);setAccountsKnown(true);
  const emails=authorized.filter(email=>profile.accounts.some(a=>a.name.toLowerCase()===email.toLowerCase()));
  if(!emails.length){if(!automatic)setNotice('Importe uma conta Google autorizada nas preferências.');return;}
- setPendingAccounts(emails);const r=await window.mailhubDesktop.inbox(emails);
+ setPendingAccounts(emails);const r=await window.mailhubDesktop.inbox(emails,profile.notifications===true);
  if(activeProfile.current!==pid)return;
  if(!r){setAutoProfile('');return;}
  setStatuses(old=>[...old.filter(x=>!emails.some(e=>e.toLowerCase()===x.email.toLowerCase())),...(r.statuses||[])]);
