@@ -21,7 +21,7 @@ export async function draftOperation(action,data){
   const d=await req('drafts/'+found.id+'?format=full');const p=d.message?.payload;
   if(!p||p.mimeType!=='text/plain'||p.parts?.length||p.filename||p.body?.attachmentId)throw Error('Rascunho com HTML ou anexos: edite pelo Gmail para preservar o conteúdo.');
   const header=n=>p.headers?.find(h=>h.name.toLowerCase()===n)?.value||'';
-  if(header('cc')||header('bcc')||header('reply-to'))throw Error('Rascunho com cabeçalhos adicionais: edite pelo Gmail.');
+  if(header('cc')||header('bcc')||header('reply-to')||header('in-reply-to')||header('references')||d.message?.threadId&&header('subject').startsWith('Re:'))throw Error('Rascunho com cabeçalhos adicionais: edite pelo Gmail.');
   return {id:found.id,to:header('to'),subject:header('subject'),body:Buffer.from(p.body?.data||'','base64url').toString('utf8')};
  }
  if(id&&!validId(id))throw Error('Rascunho inválido.');
