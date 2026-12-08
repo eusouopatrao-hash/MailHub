@@ -1,10 +1,12 @@
 import { shell, safeStorage, app } from 'electron';
 import { createServer } from 'node:http';
 import { randomBytes, createHash } from 'node:crypto';
-import { readFile, writeFile, mkdir, rename, readdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 let pending=false;
+const disconnecting=new Set();
 export async function connectGoogle(){
+ if(disconnecting.size)throw Error('Desconexão em andamento.');
  if(pending)throw Error('Uma autorização já está em andamento.');
  pending=true;
  let server,timer;
@@ -66,6 +68,7 @@ export async function listGoogleAccounts(){
 }
 export async function googleAccessToken(email){
  const file=createHash('sha256').update(email.toLowerCase()).digest('hex')+'.bin';
+ if(disconnecting.has(file))throw Error('Conta em desconexão.');
  if(refreshing.has(file))return refreshing.get(file);
  const task=(async()=>{
   const record=await readAccount(file);
@@ -85,4 +88,20 @@ export async function googleAccessToken(email){
  })();
  refreshing.set(file,task);
  try{return await task;}finally{refreshing.delete(file);}
+}
+
+export async function disconnectGoogle(email){
+ const file=createHash('sha256').update(email.toLowerCase()).digest('hex')+'.bin';
+ if(pending||disconnecting.has(file))throw Error('Outra operação de autorização está em andamento.');
+ disconnecting.add(file);
+ try{
+ await refreshing.get(file)?.catch(()=>{});
+ const record=await readAccount(file);
+ if(record.email.toLowerCase()!==email.toLowerCase())throw Error('Conta inválida.');
+ let revoked=false;
+ try{const r=await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',body:new URLSearchParams({token:record.tokens.refresh_token}),signal:AbortSignal.timeout(15000)});revoked=r.ok;}catch{}
+ const path=join(vaultRoot(),'oauth',file);
+ await rm(path+'.refresh',{force:true});await rm(path+'.tmp',{force:true});await rm(path,{force:true});
+ return {revoked};
+ }finally{disconnecting.delete(file);}
 }

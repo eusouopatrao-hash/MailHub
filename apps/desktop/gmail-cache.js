@@ -1,5 +1,5 @@
 import { app,safeStorage } from 'electron';
-import { readFile,writeFile,mkdir,rename } from 'node:fs/promises';
+import { readFile,writeFile,mkdir,rename,rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash,randomBytes } from 'node:crypto';
 const dir=()=>join(app.getPath('userData'),'gmail-cache');
@@ -14,3 +14,5 @@ export async function writeCache(key,value){
  await writeFile(tmp,safeStorage.encryptString(JSON.stringify({time:Date.now(),value})));
  await rename(tmp,dest);
 }
+
+export async function clearAccountCache(email){await rm(path('inbox:'+email.toLowerCase()),{force:true});}
