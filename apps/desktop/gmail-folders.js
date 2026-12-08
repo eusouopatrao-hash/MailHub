@@ -10,6 +10,6 @@ export function folderQuery(folder){
  return 'messages?'+params.toString();
 }
 export function folderCacheKey(email,folder){
- if(!folderIds.includes(folder))throw Error('Pasta Gmail inválida.');
+ if(!folderIds.includes(folder)&&!/^label:Label_[A-Za-z0-9_-]{1,100}$/.test(folder))throw Error('Pasta Gmail inválida.');
  return folder+':'+email.toLowerCase();
 }
