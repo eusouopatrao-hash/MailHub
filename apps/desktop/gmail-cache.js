@@ -2,6 +2,7 @@ import { app,safeStorage } from 'electron';
 import { readFile,writeFile,mkdir,rename,rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash,randomBytes } from 'node:crypto';
+import { folderIds, folderCacheKey } from './gmail-folders.js';
 const dir=()=>join(app.getPath('userData'),'gmail-cache');
 const path=key=>join(dir(),createHash('sha256').update(key).digest('hex')+'.bin');
 export async function readCache(key,maxAge){
@@ -15,4 +16,4 @@ export async function writeCache(key,value){
  await rename(tmp,dest);
 }
 
-export async function clearAccountCache(email){await rm(path('inbox:'+email.toLowerCase()),{force:true});}
+export async function clearAccountCache(email){await Promise.all(folderIds.map(folder=>rm(path(folderCacheKey(email,folder)),{force:true})));}

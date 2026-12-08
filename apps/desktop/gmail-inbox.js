@@ -1,10 +1,13 @@
 import { readCache, writeCache } from './gmail-cache.js';
 import { listGoogleAccounts, googleAccessToken } from './google-oauth.js';
-export async function inboxPreview(allowed){
+import { folderQuery, folderCacheKey } from './gmail-folders.js';
+export function inboxPreview(allowed){return folderPreview(allowed,'inbox');}
+export async function folderPreview(allowed,folder){
+ const query=folderQuery(folder);
  const accounts=(await listGoogleAccounts()).filter(a=>a.email&&(!allowed||allowed.includes(a.email.toLowerCase())));
  const results=await Promise.all(accounts.map(async ({email})=>{
   try{
-   const key='inbox:'+email.toLowerCase();
+   const key=folderCacheKey(email,folder);
    const fresh=await readCache(key,60000);if(fresh)return {messages:fresh,status:{email,state:'cached'}};
    const token=await googleAccessToken(email);
    async function get(path){
@@ -12,7 +15,7 @@ export async function inboxPreview(allowed){
     if(!r.ok)throw Error('Gmail HTTP '+r.status);
     return r.json();
    }
-   const page=await get('messages?labelIds=INBOX&maxResults=15&fields=messages(id)');
+   const page=await get(query);
    const messages=[], failures=[];
    const items=page.messages||[];
    for(let i=0;i<items.length;i+=3){await Promise.all(items.slice(i,i+3).map(async item=>{
@@ -22,7 +25,7 @@ export async function inboxPreview(allowed){
    }));}
    if(!failures.length)await writeCache(key,messages).catch(()=>{});
    return {messages,status:{email,state:failures.length?'partial':'synced'},error:failures.length?email+': '+failures.length+' mensagens não consultadas ('+failures[0]+')':undefined};
-  }catch(e){const cached=await readCache('inbox:'+email.toLowerCase(),86400000);return {messages:cached||[],status:{email,state:cached?'offline':/HTTP 401\b/.test(e instanceof Error?e.message:'')?'auth-error':'error'},error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
+  }catch(e){const cached=await readCache(folderCacheKey(email,folder),86400000);return {messages:cached||[],status:{email,state:cached?'offline':/HTTP 401\b/.test(e instanceof Error?e.message:'')?'auth-error':'error'},error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
  }));
  return {messages:results.flatMap(r=>r.messages).sort((a,b)=>b.date-a.date),errors:results.flatMap(r=>r.error?[r.error]:[]),statuses:results.map(r=>r.status)};
 }
