@@ -5,7 +5,7 @@ export async function inboxPreview(allowed){
  const results=await Promise.all(accounts.map(async ({email})=>{
   try{
    const key='inbox:'+email.toLowerCase();
-   const fresh=await readCache(key,60000);if(fresh)return {messages:fresh};
+   const fresh=await readCache(key,60000);if(fresh)return {messages:fresh,status:{email,state:'cached'}};
    const token=await googleAccessToken(email);
    async function get(path){
     const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
@@ -20,10 +20,10 @@ export async function inboxPreview(allowed){
     messages.push({id:m.id,account:email,sender:header('From'),subject:header('Subject')||'(Sem assunto)',date:Number(m.internalDate)||0,unread:m.labelIds?.includes('UNREAD')||false,starred:m.labelIds?.includes('STARRED')||false});}catch(e){failures.push(e instanceof Error?e.message:'Falha');}
    }
    if(!failures.length)await writeCache(key,messages).catch(()=>{});
-   return {messages,error:failures.length?email+': '+failures.length+' mensagens não consultadas ('+failures[0]+')':undefined};
-  }catch(e){const cached=await readCache('inbox:'+email.toLowerCase(),86400000);return {messages:cached||[],error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
+   return {messages,status:{email,state:failures.length?'partial':'synced'},error:failures.length?email+': '+failures.length+' mensagens não consultadas ('+failures[0]+')':undefined};
+  }catch(e){const cached=await readCache('inbox:'+email.toLowerCase(),86400000);return {messages:cached||[],status:{email,state:cached?'offline':/HTTP 401\b/.test(e instanceof Error?e.message:'')?'auth-error':'error'},error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
  }));
- return {messages:results.flatMap(r=>r.messages).sort((a,b)=>b.date-a.date),errors:results.flatMap(r=>r.error?[r.error]:[])};
+ return {messages:results.flatMap(r=>r.messages).sort((a,b)=>b.date-a.date),errors:results.flatMap(r=>r.error?[r.error]:[]),statuses:results.map(r=>r.status)};
 }
 
 export async function readGoogleMessage(email,id){
