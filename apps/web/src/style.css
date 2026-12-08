@@ -8,3 +8,5 @@
 
 .top-actions{min-width:0;gap:8px}.gmail-refresh{font:inherit;font-size:12px}.account-config{flex-wrap:wrap}.account-config>span{min-width:0;overflow-wrap:anywhere}.compose-card select{background:var(--surface,#1c2633);color:var(--foreground,#f1f5f9)}.light .compose-card select{background:#fff;color:#172033}
 @media(max-width:1100px){.top-actions .demo-pill{display:none}.top-search kbd{display:none}}
+
+.send-feedback-backdrop{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#0008}.send-feedback{width:min(440px,90vw);padding:24px;border-radius:14px;background:var(--surface,#202936);color:var(--foreground,#fff);box-shadow:0 12px 48px #0006}.send-feedback h2{margin:0 0 12px}.send-feedback p{overflow-wrap:anywhere;margin:0 0 20px}.send-feedback .primary-action{width:100%}
