@@ -8,7 +8,7 @@ export async function folderPreview(allowed,folder){
  const results=await Promise.all(accounts.map(async ({email})=>{
   try{
    const key=folderCacheKey(email,folder);
-   const fresh=await readCache(key,60000);if(fresh)return {messages:fresh,status:{email,state:'cached'}};
+   const fresh=folder.startsWith('label:')?null:await readCache(key,60000);if(fresh)return {messages:fresh,status:{email,state:'cached'}};
    const token=await googleAccessToken(email);
    async function get(path){
     const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
@@ -23,9 +23,9 @@ export async function folderPreview(allowed,folder){
     const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name.toLowerCase())?.value||'';
     messages.push({id:m.id,account:email,sender:header('From'),subject:header('Subject')||'(Sem assunto)',date:Number(m.internalDate)||0,unread:m.labelIds?.includes('UNREAD')||false,starred:m.labelIds?.includes('STARRED')||false});}catch(e){failures.push(e instanceof Error?e.message:'Falha');}
    }));}
-   if(!failures.length)await writeCache(key,messages).catch(()=>{});
+   if(!failures.length&&!folder.startsWith('label:'))await writeCache(key,messages).catch(()=>{});
    return {messages,status:{email,state:failures.length?'partial':'synced'},error:failures.length?email+': '+failures.length+' mensagens não consultadas ('+failures[0]+')':undefined};
-  }catch(e){const cached=await readCache(folderCacheKey(email,folder),86400000);return {messages:cached||[],status:{email,state:cached?'offline':/HTTP 401\b/.test(e instanceof Error?e.message:'')?'auth-error':'error'},error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
+  }catch(e){const cached=folder.startsWith('label:')?null:await readCache(folderCacheKey(email,folder),86400000);return {messages:cached||[],status:{email,state:cached?'offline':/HTTP 401\b/.test(e instanceof Error?e.message:'')?'auth-error':'error'},error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
  }));
  return {messages:results.flatMap(r=>r.messages).sort((a,b)=>b.date-a.date),errors:results.flatMap(r=>r.error?[r.error]:[]),statuses:results.map(r=>r.status)};
 }
@@ -46,3 +46,5 @@ export async function readGoogleMessage(email,id){
  const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name.toLowerCase())?.value||'';
  return {body:plain.join('\n\n')||html.join('\n').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,'').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<[^>]*>/g,' ')||m.snippet||'(Sem conteúdo textual)',to:header('To'),attachments};
 }
+
+export async function listUserLabels(email){const token=await googleAccessToken(email);const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/labels?fields=labels(id,name,type)',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('Gmail HTTP '+r.status);const data=await r.json();return (data.labels||[]).filter(x=>x.type==='user'&&/^Label_[A-Za-z0-9_-]{1,100}$/.test(x.id)&&typeof x.name==='string').map(x=>({id:x.id,name:x.name}));}
