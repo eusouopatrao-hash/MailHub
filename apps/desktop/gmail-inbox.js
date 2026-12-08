@@ -2,20 +2,20 @@ import { readCache, writeCache } from './gmail-cache.js';
 import { listGoogleAccounts, googleAccessToken } from './google-oauth.js';
 import { folderQuery, folderCacheKey } from './gmail-folders.js';
 export function inboxPreview(allowed){return folderPreview(allowed,'inbox');}
-export async function folderPreview(allowed,folder){
+export async function folderPreview(allowed,folder,cursors){
  const query=folderQuery(folder);
- const accounts=(await listGoogleAccounts()).filter(a=>a.email&&(!allowed||allowed.includes(a.email.toLowerCase())));
+ const accounts=(await listGoogleAccounts()).filter(a=>a.email&&(!allowed||allowed.includes(a.email.toLowerCase()))&&(!cursors||Object.hasOwn(cursors,a.email.toLowerCase())));
  const results=await Promise.all(accounts.map(async ({email})=>{
   try{
    const key=folderCacheKey(email,folder);
-   const fresh=folder.startsWith('label:')?null:await readCache(key,60000);if(fresh)return {messages:fresh,status:{email,state:'cached'}};
+   const fresh=cursors||folder.startsWith('label:')?null:await readCache(key,60000);if(fresh&&!Array.isArray(fresh))return {...fresh,status:{email,state:'cached'}};
    const token=await googleAccessToken(email);
    async function get(path){
     const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(30000)});
     if(!r.ok)throw Error('Gmail HTTP '+r.status);
     return r.json();
    }
-   const page=await get(query);
+   const page=await get(query+(cursors?'&pageToken='+encodeURIComponent(cursors[email.toLowerCase()]):''));
    const messages=[], failures=[];
    const items=page.messages||[];
    for(let i=0;i<items.length;i+=3){await Promise.all(items.slice(i,i+3).map(async item=>{
@@ -23,11 +23,12 @@ export async function folderPreview(allowed,folder){
     const header=name=>m.payload?.headers?.find(h=>h.name.toLowerCase()===name.toLowerCase())?.value||'';
     messages.push({id:m.id,account:email,sender:header('From'),subject:header('Subject')||'(Sem assunto)',date:Number(m.internalDate)||0,unread:m.labelIds?.includes('UNREAD')||false,starred:m.labelIds?.includes('STARRED')||false});}catch(e){failures.push(e instanceof Error?e.message:'Falha');}
    }));}
-   if(!failures.length&&!folder.startsWith('label:'))await writeCache(key,messages).catch(()=>{});
-   return {messages,status:{email,state:failures.length?'partial':'synced'},error:failures.length?email+': '+failures.length+' mensagens não consultadas ('+failures[0]+')':undefined};
-  }catch(e){const cached=folder.startsWith('label:')?null:await readCache(folderCacheKey(email,folder),86400000);return {messages:cached||[],status:{email,state:cached?'offline':/HTTP 401\b/.test(e instanceof Error?e.message:'')?'auth-error':'error'},error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
+   const nextPageToken=failures.length?(cursors?.[email.toLowerCase()]||null):(page.nextPageToken||null);
+   if(!cursors&&!failures.length&&!folder.startsWith('label:'))await writeCache(key,{messages,nextPageToken}).catch(()=>{});
+   return {messages,nextPageToken,status:{email,state:failures.length?'partial':'synced'},error:failures.length?email+': '+failures.length+' mensagens não consultadas ('+failures[0]+')':undefined};
+  }catch(e){const cached=cursors||folder.startsWith('label:')?null:await readCache(folderCacheKey(email,folder),86400000);return {messages:Array.isArray(cached)?cached:cached?.messages||[],nextPageToken:cursors?.[email.toLowerCase()]||null,status:{email,state:cached?'offline':/HTTP 401\b/.test(e instanceof Error?e.message:'')?'auth-error':'error'},error:email+': '+(cached?'Cache offline (até 24h). ':'')+(e instanceof Error?e.message:'Falha')};}
  }));
- return {messages:results.flatMap(r=>r.messages).sort((a,b)=>b.date-a.date),errors:results.flatMap(r=>r.error?[r.error]:[]),statuses:results.map(r=>r.status)};
+ return {messages:results.flatMap(r=>r.messages).sort((a,b)=>b.date-a.date),errors:results.flatMap(r=>r.error?[r.error]:[]),statuses:results.map(r=>r.status),cursors:Object.fromEntries(results.filter(r=>r.nextPageToken).map(r=>[r.status.email.toLowerCase(),r.nextPageToken]))};
 }
 
 export async function readGoogleMessage(email,id){
