@@ -1,4 +1,4 @@
-import {getPreviewLimit,pdfPreview} from './attachment-preview.js';
+import {attachmentPreview,pdfPreview} from './attachment-preview.js';
 import {rasterData} from './mail-inline.js';
 import {googleAccessToken} from './google-oauth.js';
 import {responseJson} from './gmail-json.js';
@@ -14,7 +14,8 @@ export async function downloadAttachment(win,email,id,partId,preview=false){
  walk(m.payload);if(!found)throw Error('Anexo não localizado.');
  if(found.body?.size>25000000)throw Error('Anexo acima do limite de 25 MB.');
  const name=(found.filename||'anexo').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,180)||'anexo';
- const previewLimit=preview?getPreviewLimit(found.mimeType):0;
+ const candidate=preview?attachmentPreview(found.mimeType,found.filename):null;
+ const previewLimit=candidate?.limit||0;
  let choice;if(preview){if(!previewLimit||found.body?.size>previewLimit)throw Error('Prévia indisponível para este formato ou tamanho.');}else{choice=await dialog.showSaveDialog(win,{title:'Salvar anexo',defaultPath:name});if(choice.canceled||!choice.filePath)return {cancelled:true};}
  const aid=found.body?.attachmentId;
  if(aid&&!/^[A-Za-z0-9_-]{1,4096}$/.test(aid))throw Error('Identificador inválido.');
@@ -22,8 +23,8 @@ export async function downloadAttachment(win,email,id,partId,preview=false){
  if(typeof data!=='string'||data.length>(preview?Math.ceil(previewLimit/3)*4:34000000))throw Error('Conteúdo inválido ou acima do limite.');
  const bytes=Buffer.from(data,'base64url');if(bytes.length>25000000||typeof found.body?.size==='number'&&bytes.length!==found.body.size)throw Error('Tamanho do anexo não confere.');
  if(preview){
-  if(found.mimeType==='application/pdf')return {kind:'pdf',data:pdfPreview(bytes),name};
-  const url=rasterData(found.mimeType,data);
+  if(candidate?.kind==='pdf')return {kind:'pdf',data:pdfPreview(bytes),name};
+  const url=rasterData(candidate?.mime,data);
   if(!url)throw Error('Imagem inválida ou acima do limite.');
   return {kind:'image',url,name};
  }
