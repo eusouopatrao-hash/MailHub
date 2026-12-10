@@ -17,3 +17,34 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+  windows-launcher:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Preparar MailHub
+        shell: pwsh
+        run: |
+          & .\Preparar-MailHub.cmd --ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verificar abertura sem depender da pasta atual
+        shell: pwsh
+        run: |
+          $launcher = Join-Path $PWD 'Abrir-MailHub.cmd'
+          $missing = Join-Path $env:RUNNER_TEMP 'MailHub sem preparo'
+          New-Item -ItemType Directory -Path $missing | Out-Null
+          Copy-Item $launcher $missing
+          Push-Location $env:RUNNER_TEMP
+          try {
+            & $launcher --check
+            if ($LASTEXITCODE -ne 0) { throw 'Atalho nao encontrou a instalacao pronta' }
+            & (Join-Path $missing 'Abrir-MailHub.cmd') --check
+            if ($LASTEXITCODE -ne 2) { throw 'Atalho nao detectou a falta de preparacao' }
+            exit 0
+          } finally {
+            Pop-Location
+          }
