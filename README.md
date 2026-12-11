@@ -14,7 +14,7 @@ Na pasta em que você já usa o MailHub, dê dois cliques em **Abrir-MailHub.cmd
 
 - Perfis locais e várias contas Gmail autorizadas; leitura, envio e rascunhos.
 - Download de anexos sob demanda e prévia de imagens e PDFs suportados. A prévia de PDF fica no aplicativo e não ativa links ou formulários do documento.
-- Envio de anexos em mensagens novas: até 10 arquivos e 10 MB no total. Anexos não são guardados em rascunhos nem na recuperação local.
+- Envio e rascunhos com até 10 anexos e 10 MB no total. **Salvar rascunho** guarda os anexos no Gmail; a recuperação local continua protegendo só o texto. Rascunhos com HTML, imagens embutidas ou vários destinatários devem ser editados no Gmail.
 - Para usar uma conta já autorizada e vinculada ao perfil, clique em **Atualizar Gmail**. A configuração OAuth é necessária ao conectar uma conta pela primeira vez.
 
 ## Homologação no Windows
@@ -25,7 +25,7 @@ Use dois endereços que você controla e um arquivo de teste sem dados sensívei
 2. Envie uma mensagem com um anexo pequeno; confirme destinatário, nome e conteúdo recebidos.
 3. Tente enviar outra mensagem e **cancele** na confirmação; verifique que ela não aparece em **Enviados**.
 4. Abra a mensagem recebida e use **Salvar**; confira o arquivo salvo.
-5. Salve, reabra e edite um rascunho sem anexo; confira que não duplicou e que pode ser enviado.
+5. Salve um rascunho com PDF, feche e reabra o app. Em **Rascunhos**, confira o anexo, edite a mensagem e salve novamente. Deve continuar uma única cópia. Envie e confira o PDF na conta de destino.
 
 A prévia de PDF já foi aprovada com Gmail real no Windows. Repita esse teste se houver uma regressão na visualização.
 
