@@ -13,6 +13,7 @@ Na pasta em que você já usa o MailHub, dê dois cliques em **Abrir-MailHub.cmd
 ## O que já funciona no desktop
 
 - Perfis locais e várias contas Gmail autorizadas; leitura, envio e rascunhos.
+- **Todas as contas** reúne as mensagens do perfil ativo, da mais recente para a mais antiga, inclusive ao carregar mais. Você também pode filtrar por conta e responder usando o endereço que recebeu o e-mail.
 - Download de anexos sob demanda e prévia de imagens e PDFs suportados. A prévia de PDF fica no aplicativo e não ativa links ou formulários do documento.
 - Envio e rascunhos com até 10 anexos e 10 MB no total. **Salvar rascunho** guarda os anexos no Gmail; a recuperação local continua protegendo só o texto. Rascunhos com HTML, imagens embutidas ou vários destinatários devem ser editados no Gmail.
 - Para usar uma conta já autorizada e vinculada ao perfil, clique em **Atualizar Gmail**. A configuração OAuth é necessária ao conectar uma conta pela primeira vez.
