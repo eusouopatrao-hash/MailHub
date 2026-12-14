@@ -6,9 +6,14 @@
   "main": "main.js",
   "scripts": {
     "dev": "electron .",
-    "typecheck": "node --check main.js && node --check google-oauth.js && node --check gmail-inbox.js && node --check gmail-send.js && node --check gmail-drafts.js && node --check draft-message.js && node --check preload.cjs && node --check gmail-cache.js"
+    "typecheck": "node --check main.js && node --check standard-mail.js && node --check standard-mail-ipc.js && node --check google-oauth.js && node --check gmail-inbox.js && node --check gmail-send.js && node --check gmail-drafts.js && node --check draft-message.js && node --check preload.cjs && node --check gmail-cache.js"
   },
   "devDependencies": {
     "electron": "45.6.1"
+  },
+  "dependencies": {
+    "imapflow": "2.12.4",
+    "mailparser": "3.15.5",
+    "nodemailer": "10.6.7"
   }
 }

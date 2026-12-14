@@ -43,4 +43,12 @@ npm run dev:desktop
 
 Sem `MAILHUB_DEV=1`, o Electron abre a interface compilada. Para desenvolvimento com atualização ao editar o código, inicie `npm run dev` e execute o desktop com `MAILHUB_DEV=1` no terminal separado. A API Express pode ser iniciada com `npm run dev:api`.
 
-IMAP, POP e SMTP e um instalador distribuível são etapas separadas; não fazem parte deste atalho.
+POP e um instalador distribuível são etapas separadas; não fazem parte deste atalho.
+
+## Piloto para contas fora do Gmail (desktop)
+
+Em **Preferências → Testar conta fora do Gmail**, use uma caixa de teste. Selecione Hostinger Email ou Titan, conforme o serviço indicado no painel da sua caixa, ou digite os servidores do provedor. O piloto exige IMAP 993 com TLS e SMTP 465 com TLS ou 587 com STARTTLS obrigatório. O login é o endereço completo da caixa. Digite sua senha somente no MailHub.
+
+**Testar e salvar conta** verifica IMAP e SMTP sem enviar mensagens. A senha é protegida pelo sistema operacional, e a configuração fica no perfil local. **Atualizar Entrada IMAP** mostra até 25 mensagens; abra uma delas para ler o texto. **Nova mensagem SMTP** e **Responder por SMTP** enviam texto para um destinatário, após confirmação. Confira a chegada na conta de destino: aceitação pelo SMTP não confirma entrega final.
+
+Nesta primeira versão, as contas de teste ficam separadas da caixa unificada do Gmail. O piloto não muda o estado de leitura, não oferece download de anexos, não gerencia rascunhos ou pastas e não grava automaticamente uma cópia em Enviados. POP ainda não está disponível.

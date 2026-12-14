@@ -29,3 +29,13 @@
 .account-picker-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .account-picker .secondary-action,.account-picker .primary-action{width:auto;margin-top:0}
 .account-config-help{font-size:12px;color:var(--muted)}
+
+.standard-mail{width:min(700px,96vw)}
+.standard-mail .modal-head p{margin-bottom:0}
+.standard-mail .modal-head .secondary-action,.standard-mail-actions .secondary-action,.standard-mail-actions .primary-action{width:auto;margin-top:0}
+.standard-mail-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.standard-mail-notice,.standard-mail article,.standard-mail-compose{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.standard-mail ul{list-style:none;padding:0;max-height:16rem;overflow:auto}
+.standard-mail li button{text-align:left}
+.standard-mail small{display:block;color:var(--muted);overflow-wrap:anywhere}
+.standard-mail article{overflow-wrap:anywhere;margin-top:12px}
